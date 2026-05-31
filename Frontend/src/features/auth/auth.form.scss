@@ -1,0 +1,139 @@
+main {
+    min-height: 100vh;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    .form-container {
+        min-width: 350px;
+        max-width: 420px;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        padding: 1rem;
+    }
+
+    .form-header {
+        margin-bottom: 0.25rem;
+
+        h1 {
+            margin-bottom: 0.25rem;
+        }
+    }
+
+    .form-subtitle {
+        color: rgba(245, 245, 245, 0.55);
+        font-size: 0.9rem;
+    }
+
+    form {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
+    .input-group {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+
+        label {
+            font-size: 0.875rem;
+            color: rgba(245, 245, 245, 0.8);
+        }
+
+        input {
+            border: 1.5px solid rgba(255, 255, 255, 0.1);
+            outline: none;
+            padding-inline: 1rem;
+            padding-block: 0.75rem;
+            border-radius: 0.75rem;
+            background: rgba(255, 255, 255, 0.06);
+            color: whitesmoke;
+            font-size: 0.95rem;
+            transition: border-color 0.2s ease;
+
+            &::placeholder {
+                color: rgba(245, 245, 245, 0.3);
+            }
+
+            &:focus {
+                border-color: #e1034d;
+            }
+
+            &:disabled {
+                opacity: 0.5;
+                cursor: not-allowed;
+            }
+        }
+    }
+
+    .form-error {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        background: rgba(225, 3, 77, 0.1);
+        border: 1px solid rgba(225, 3, 77, 0.3);
+        color: #f47c9a;
+        font-size: 0.85rem;
+        padding: 0.6rem 0.85rem;
+        border-radius: 0.6rem;
+        line-height: 1.4;
+
+        svg {
+            flex-shrink: 0;
+            color: #e1034d;
+        }
+    }
+
+    a {
+        color: #e1034d;
+        text-decoration: none;
+
+        &:hover {
+            text-decoration: underline;
+        }
+    }
+
+    p {
+        font-size: 0.9rem;
+        color: rgba(245, 245, 245, 0.6);
+    }
+
+    /* Skeleton loaders */
+    @keyframes shimmer {
+        0% { background-position: -400px 0; }
+        100% { background-position: 400px 0; }
+    }
+
+    .skeleton {
+        border-radius: 0.75rem;
+        background: linear-gradient(
+            90deg,
+            rgba(255,255,255,0.05) 25%,
+            rgba(255,255,255,0.1) 50%,
+            rgba(255,255,255,0.05) 75%
+        );
+        background-size: 800px 100%;
+        animation: shimmer 1.4s infinite linear;
+
+        &--title {
+            height: 36px;
+            width: 60%;
+            margin-bottom: 0.5rem;
+        }
+
+        &--input {
+            height: 48px;
+            width: 100%;
+            margin-bottom: 0.5rem;
+        }
+
+        &--btn {
+            height: 44px;
+            width: 100%;
+        }
+    }
+}
