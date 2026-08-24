@@ -1,12 +1,17 @@
-import { createBrowserRouter } from "react-router";
-import Login from "./features/auth/pages/Login";
-import Register from "./features/auth/pages/Register";
-import Protected from "./features/auth/components/Protected";
-import Home from "./features/interview/pages/Home";
-import Interview from "./features/interview/pages/Interview";
-
+import { createBrowserRouter } from "react-router"
+import Login from "./pages/Login"
+import Register from "./pages/Register"
+import ProtectedRoute from "./components/ProtectedRoute"
+import Home from "./pages/Home"
+import Dashboard from "./pages/Dashboard"
+import NewInterview from "./pages/NewInterview"
+import InterviewReport from "./pages/InterviewReport"
 
 export const router = createBrowserRouter([
+    {
+        path: "/",
+        element: <Home />
+    },
     {
         path: "/login",
         element: <Login />
@@ -16,11 +21,36 @@ export const router = createBrowserRouter([
         element: <Register />
     },
     {
-        path: "/",
-        element: <Protected><Home /></Protected>
+        path: "/dashboard",
+        element: (
+            <ProtectedRoute>
+                <Dashboard />
+            </ProtectedRoute>
+        )
     },
     {
-        path:"/interview/:interviewId",
-        element: <Protected><Interview /></Protected>
+        path: "/interview/new",
+        element: (
+            <ProtectedRoute>
+                <NewInterview />
+            </ProtectedRoute>
+        )
+    },
+    {
+        path: "/interview/report/:interviewId",
+        element: (
+            <ProtectedRoute>
+                <InterviewReport />
+            </ProtectedRoute>
+        )
+    },
+    // Alias route for backward compatibility
+    {
+        path: "/interview/:interviewId",
+        element: (
+            <ProtectedRoute>
+                <InterviewReport />
+            </ProtectedRoute>
+        )
     }
 ])

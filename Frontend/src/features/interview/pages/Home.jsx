@@ -5,7 +5,7 @@ import { useAuth } from '../../auth/hooks/useAuth.js'
 import { useNavigate } from 'react-router'
 
 const Home = () => {
-    const { loading, generateReport, reports, getReports, interviewError } = useInterview()
+    const { loading, startInterview, reports, fetchAllReports, interviewError } = useInterview()
     const { user, handleLogout } = useAuth()
     const [jobDescription, setJobDescription] = useState("")
     const [selfDescription, setSelfDescription] = useState("")
@@ -15,7 +15,7 @@ const Home = () => {
     const navigate = useNavigate()
 
     useEffect(() => {
-        getReports()
+        fetchAllReports()
     }, [])
 
     const handleFileChange = (e) => {
@@ -41,13 +41,16 @@ const Home = () => {
             return
         }
 
-        const data = await generateReport({ jobDescription, selfDescription, resumeFile })
+        const formData = new FormData()
+        formData.append("jobDescription", jobDescription.trim())
+        formData.append("selfDescription", selfDescription.trim())
 
-        if (data?._id) {
-            navigate(`/interview/${data._id}`)
-        } else {
-            setFormError(interviewError || "Failed to generate report. Please try again.")
+        if (resumeFile) {
+            formData.append("resume", resumeFile)
         }
+
+        await startInterview(formData)
+
     }
 
     if (loading) {

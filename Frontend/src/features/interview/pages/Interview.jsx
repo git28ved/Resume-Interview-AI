@@ -65,16 +65,19 @@ const RoadMapDay = ({ day }) => (
 
 const Interview = () => {
     const [activeNav, setActiveNav] = useState('technical')
-    const { report, getReportById, loading, getResumePdf, interviewError } = useInterview()
-    const { handleLogout, user } = useAuth()
+    const { report, fetchReport, loading, getResumePdf, interviewError } = useInterview()
+    const { handleLogout } = useAuth()
     const { interviewId } = useParams()
     const navigate = useNavigate()
 
     // Single fetch — useInterview hook no longer auto-fetches on interviewId
     useEffect(() => {
         if (interviewId) {
-            getReportById(interviewId)
+            fetchReport(interviewId)
         }
+        // fetchReport is provided by context and intentionally omitted because
+        // its function identity changes with provider renders.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [interviewId])
 
     if (loading) {
@@ -144,7 +147,7 @@ const Interview = () => {
                     </div>
 
                     <button
-                        onClick={() => getResumePdf(interviewId)}
+                        onClick={() => getResumePdf(interviewId || report?._id)}
                         className='button primary-button'
                         disabled={loading}
                     >
