@@ -37,6 +37,17 @@ interviewRouter.get("/", authMiddleware.authUser, interviewController.getAllInte
  */
 interviewRouter.post("/resume/pdf/:interviewReportId", authMiddleware.authUser, interviewController.generateResumePdfController)
 
+/**
+ * @route GET /api/interview/status/:jobId
+ * @description Get interview generation job status.
+ * @access private
+ */
+interviewRouter.get(
+    "/status/:jobId",
+    authMiddleware.authUser,
+    interviewController.getInterviewJobStatusController
+)
+
 
 
 module.exports = interviewRouter

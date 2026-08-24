@@ -1,170 +1,184 @@
-const pdfParse = require("pdf-parse")
-const {
-    generateInterviewReport,
-    generateResumePdf
-} = require("../services/ai.service")
+const interviewQueue = require("../queue/interview.queue")
 
-const interviewReportModel = require("../models/interviewReport.model")
+const interviewReportModel =
+    require("../models/interviewReport.model")
 
 /**
- * @description Generate interview report based on user self description, resume and job description.
+ * @description
+ * Add a new interview report generation job to BullMQ.
+ *
+ * The API does NOT call Gemini directly anymore.
+ * It creates a background job and returns immediately.
  */
 async function generateInterViewReportController(req, res) {
-    try {
-        const { selfDescription, jobDescription } = req.body
 
-        // Validate job description
+    try {
+
+        const {
+            selfDescription,
+            jobDescription
+        } = req.body
+
+
+        // =========================================================
+        // 1. VALIDATION
+        // =========================================================
+
         if (!jobDescription || !jobDescription.trim()) {
+
             return res.status(400).json({
                 message: "Job description is required."
             })
         }
 
-        // Validate resume/self description
-        if (!req.file && (!selfDescription || !selfDescription.trim())) {
+
+        if (
+            !req.file &&
+            (!selfDescription || !selfDescription.trim())
+        ) {
+
             return res.status(400).json({
-                message: "Either a resume or self description is required."
+                message:
+                    "Either a resume or self description is required."
             })
         }
 
-        // =========================================================
-        // 1. PDF PARSING
-        // =========================================================
-
-        let resumeText = ""
-
-        const pdfStart = process.hrtime.bigint()
-
-        if (req.file) {
-            const parsed = await (
-                new pdfParse.PDFParse(
-                    Uint8Array.from(req.file.buffer)
-                )
-            ).getText()
-
-            resumeText = parsed.text
-        }
-
-        const pdfEnd = process.hrtime.bigint()
-
-        const pdfTimeMs =
-            Number(pdfEnd - pdfStart) / 1_000_000
-
-        console.log(
-            `PDF parsing: ${pdfTimeMs.toFixed(2)}ms`
-        )
 
         // =========================================================
-        // 2. AI GENERATION
+        // 2. CREATE BACKGROUND JOB
         // =========================================================
 
-        const aiStart = process.hrtime.bigint()
+        const job = await interviewQueue.add(
+            "generate-interview-report",
+            {
+                userId: req.user.id,
 
-        const interViewReportByAi =
-            await generateInterviewReport({
-                resume: resumeText,
-                selfDescription: selfDescription || "",
+                // multer diskStorage gives us the file path
+                filePath: req.file
+                    ? req.file.path
+                    : null,
+
+                selfDescription:
+                    selfDescription || "",
+
                 jobDescription
-            })
+            },
+            {
+                attempts: 3,
 
-        const aiEnd = process.hrtime.bigint()
+                backoff: {
+                    type: "exponential",
+                    delay: 2000
+                },
 
-        const aiTimeMs =
-            Number(aiEnd - aiStart) / 1_000_000
-
-        console.log(
-            `AI generation: ${aiTimeMs.toFixed(2)}ms`
+                removeOnComplete: 100,
+                removeOnFail: 100
+            }
         )
 
-        // =========================================================
-        // 3. MONGODB SAVE
-        // =========================================================
-
-        const dbStart = process.hrtime.bigint()
-
-        const interviewReport =
-            await interviewReportModel.create({
-                user: req.user.id,
-                resume: resumeText,
-                selfDescription: selfDescription || "",
-                jobDescription,
-                ...interViewReportByAi
-            })
-
-        const dbEnd = process.hrtime.bigint()
-
-        const dbTimeMs =
-            Number(dbEnd - dbStart) / 1_000_000
-
-        console.log(
-            `MongoDB save: ${dbTimeMs.toFixed(2)}ms`
-        )
 
         // =========================================================
-        // RESPONSE
+        // 3. RETURN IMMEDIATELY
         // =========================================================
 
-        res.status(201).json({
-            message: "Interview report generated successfully.",
-            interviewReport
+        return res.status(202).json({
+
+            message:
+                "Interview report generation started.",
+
+            jobId: job.id,
+
+            status: "queued"
         })
 
-    } catch (err) {
+    } catch (error) {
+
         console.error(
-            "Generate report error:",
-            err
+            "Queue interview report error:",
+            error
         )
 
-        res.status(500).json({
+        return res.status(500).json({
+
             message:
-                "Failed to generate interview report. Please try again."
+                "Failed to start interview report generation."
         })
     }
 }
 
 
 /**
- * @description Get interview report by interviewId.
+ * @description
+ * Get a single interview report belonging to
+ * the currently authenticated user.
  */
-async function getInterviewReportByIdController(req, res) {
+async function getInterviewReportByIdController(
+    req,
+    res
+) {
+
     try {
-        const { interviewId } = req.params
+
+        const {
+            interviewId
+        } = req.params
+
 
         const interviewReport =
             await interviewReportModel.findOne({
+
                 _id: interviewId,
+
                 user: req.user.id
             })
 
+
         if (!interviewReport) {
+
             return res.status(404).json({
-                message: "Interview report not found."
+
+                message:
+                    "Interview report not found."
             })
         }
 
-        res.status(200).json({
-            message: "Interview report fetched successfully.",
+
+        return res.status(200).json({
+
+            message:
+                "Interview report fetched successfully.",
+
             interviewReport
         })
 
-    } catch (err) {
+    } catch (error) {
+
         console.error(
             "Get report by ID error:",
-            err
+            error
         )
 
-        res.status(500).json({
-            message: "Failed to fetch interview report."
+        return res.status(500).json({
+
+            message:
+                "Failed to fetch interview report."
         })
     }
 }
 
 
 /**
- * @description Get all interview reports of logged-in user.
+ * @description
+ * Get all interview reports belonging to
+ * the currently authenticated user.
  */
-async function getAllInterviewReportsController(req, res) {
+async function getAllInterviewReportsController(
+    req,
+    res
+) {
+
     try {
+
         const interviewReports =
             await interviewReportModel
                 .find({
@@ -184,19 +198,24 @@ async function getAllInterviewReportsController(req, res) {
                     "-preparationPlan"
                 )
 
-        res.status(200).json({
+
+        return res.status(200).json({
+
             message:
                 "Interview reports fetched successfully.",
+
             interviewReports
         })
 
-    } catch (err) {
+    } catch (error) {
+
         console.error(
             "Get all reports error:",
-            err
+            error
         )
 
-        res.status(500).json({
+        return res.status(500).json({
+
             message:
                 "Failed to fetch interview reports."
         })
@@ -205,23 +224,40 @@ async function getAllInterviewReportsController(req, res) {
 
 
 /**
- * @description Generate resume PDF based on interview report.
+ * @description
+ * Generate an ATS-friendly resume PDF
+ * from an existing interview report.
  */
-async function generateResumePdfController(req, res) {
+async function generateResumePdfController(
+    req,
+    res
+) {
+
     try {
-        const { interviewReportId } = req.params
+
+        const {
+            interviewReportId
+        } = req.params
+
 
         const interviewReport =
             await interviewReportModel.findOne({
+
                 _id: interviewReportId,
+
                 user: req.user.id
             })
 
+
         if (!interviewReport) {
+
             return res.status(404).json({
-                message: "Interview report not found."
+
+                message:
+                    "Interview report not found."
             })
         }
+
 
         const {
             resume,
@@ -229,38 +265,109 @@ async function generateResumePdfController(req, res) {
             selfDescription
         } = interviewReport
 
+
+        const {
+            generateResumePdf
+        } = require("../services/ai.service")
+
+
         const pdfBuffer =
             await generateResumePdf({
+
                 resume,
+
                 jobDescription,
+
                 selfDescription
             })
 
+
         res.set({
-            "Content-Type": "application/pdf",
+
+            "Content-Type":
+                "application/pdf",
+
             "Content-Disposition":
                 `attachment; filename=resume_${interviewReportId}.pdf`
         })
 
-        res.send(pdfBuffer)
 
-    } catch (err) {
+        return res.send(pdfBuffer)
+
+    } catch (error) {
+
         console.error(
             "Generate PDF error:",
-            err
+            error
         )
 
-        res.status(500).json({
+        return res.status(500).json({
+
             message:
                 "Failed to generate resume PDF."
         })
     }
 }
 
+async function getInterviewJobStatusController(req, res) {
+    try {
 
+        const { jobId } = req.params
+
+        const job = await interviewQueue.getJob(jobId)
+
+        if (!job) {
+            return res.status(404).json({
+                message: "Interview job not found."
+            })
+        }
+
+        let status = "unknown"
+
+        if (await job.isCompleted()) {
+            status = "completed"
+        } else if (await job.isFailed()) {
+            status = "failed"
+        } else if (await job.isActive()) {
+            status = "processing"
+        } else if (await job.isWaiting()) {
+            status = "queued"
+        }
+
+        const result = job.returnvalue || null
+
+        res.status(200).json({
+            jobId: job.id,
+            status,
+            result
+        })
+
+    } catch (error) {
+
+        console.error(
+            "Get interview job status error:",
+            error
+        )
+
+        res.status(500).json({
+            message: "Failed to get interview job status."
+        })
+    }
+}
+
+
+/**
+ * Export controllers
+ */
 module.exports = {
+
     generateInterViewReportController,
+
     getInterviewReportByIdController,
+
     getAllInterviewReportsController,
-    generateResumePdfController
+
+    generateResumePdfController,
+
+    getInterviewJobStatusController
 }
